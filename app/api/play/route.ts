@@ -609,6 +609,17 @@ export async function GET(request: NextRequest) {
         }
       }
 
+      // Katana is the explicitly requested primary server. Once it resolves,
+      // return immediately instead of waiting for unrelated providers (Flow,
+      // Animex, and Buzz) that are only needed for fallback.
+      if (isKatanaParam && result) {
+        return {
+          result,
+          resolvedServerName,
+          allSources: allServersFormatted,
+        };
+      }
+
       // 2. Animex if requested
       if (isAnimexMode && anilistId && !result) {
         try {
