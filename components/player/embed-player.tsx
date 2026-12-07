@@ -2694,6 +2694,7 @@ export function EmbedPlayer({
       language: selectedType === "dub" ? "English" : "Japanese",
       videoUrl: "",
       quality: "1080p",
+      isHls: false,
     };
     return formatServerRouteLabel(fallbackSource);
   }, [currentSource, formatServerRouteLabel, selectedType, isAnimeContent, server]);
