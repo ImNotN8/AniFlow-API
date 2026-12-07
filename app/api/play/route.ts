@@ -538,7 +538,9 @@ export async function GET(request: NextRequest) {
 
       // 1. Katana from Vidly
       let katanaSourcesList: VidlyKatanaSource[] = [];
-      if (effectiveAniId) {
+      // An explicit Kitty/HD-2 request must not wait for Katana metadata.
+      // Kitty resolves independently; Katana is only relevant as a fallback.
+      if (effectiveAniId && !isKittyRequest) {
         try {
           const katanaRes = await getVidlyKatanaSources(effectiveAniId, episode);
           katanaSourcesList = katanaRes.sources;
