@@ -473,6 +473,7 @@ export function EmbedPlayer({
   const selectedTypeRef = useRef<string>(initType);
   selectedTypeRef.current = selectedType;
   const [server, setServer] = useState<string>(defaultServer);
+  const [providerPreferenceReady, setProviderPreferenceReady] = useState<boolean>(Boolean(initialServer));
   const explicitServerRef = useRef<boolean>(Boolean(initialServer));
   const [sources, setSources] = useState<VideoSourceData[]>([]);
   const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
@@ -537,6 +538,19 @@ export function EmbedPlayer({
       if (savedUpscale) setUpscaleSettings(sanitizeUpscaleSettings(JSON.parse(savedUpscale)));
     } catch {}
   }, []);
+
+  // Restore a manually selected anime provider before the first stream request.
+  useEffect(() => {
+    if (initialServer || !isAnimeContent) {
+      setProviderPreferenceReady(true);
+      return;
+    }
+    try {
+      const savedServer = localStorage.getItem("anime_player_server");
+      if (savedServer) setServer(savedServer);
+    } catch {}
+    setProviderPreferenceReady(true);
+  }, [initialServer, isAnimeContent]);
 
   // Baseline Skip Times (e.g. from Re:ANIME chapters or AniSkip submission)
   const [rawSkipTimes, setRawSkipTimes] = useState<{
@@ -819,6 +833,7 @@ export function EmbedPlayer({
 
   // Fetch Stream from /api/play
   useEffect(() => {
+    if (!providerPreferenceReady) return;
     const mediaKey = `${mediaType}:${anilistId || ""}:${malId || ""}:${tmdbId || ""}:${seasonNumber}:${episodeNumber}`;
     const epKey = `${mediaKey}:${reloadCounter}`;
     if (prevMediaKeyRef.current !== "" && prevMediaKeyRef.current !== mediaKey) {
@@ -1253,7 +1268,7 @@ export function EmbedPlayer({
     return () => {
       cancelled = true;
     };
-  }, [mediaType, anilistId, malId, tmdbId, seasonNumber, episodeNumber, selectedType, server, reloadCounter, postToParent]);
+  }, [mediaType, anilistId, malId, tmdbId, seasonNumber, episodeNumber, selectedType, server, reloadCounter, postToParent, providerPreferenceReady]);
 
   // HLS player setup & Native fallback
   useEffect(() => {
@@ -2699,6 +2714,9 @@ export function EmbedPlayer({
       : prov === "katana"
       ? (src.type === "DUB" ? "katana-dub" : "katana-sub")
       : (src.type === "DUB" ? `${prov}-dub` : prov);
+    if (isAnimeContent) {
+      try { localStorage.setItem("anime_player_server", srvCode); } catch {}
+    }
     if (srvCode !== server) {
       skipNextLoadStreamRef.current = true;
       setServer(srvCode);
