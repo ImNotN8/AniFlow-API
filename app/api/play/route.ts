@@ -672,15 +672,17 @@ export async function GET(request: NextRequest) {
             server: flowServer,
           }).catch(() => null);
 
-      const animexSourcesPromise = anilistId
+      // Defer secondary providers until the requested primary stream fails.
+      // This keeps Kitty's startup independent of Animex, AniSkip, and Buzz.
+      const animexSourcesPromise = () => anilistId
         ? getAnimexEpisodeSources(anilistId, episode).catch(() => [])
         : Promise.resolve([]);
 
-      const aniSkipPromise = effectiveAniId
+      const aniSkipPromise = () => effectiveAniId
         ? getAniFlowSkipSummary({ animeId: effectiveAniId, episodeNumber: episode }).catch(() => null)
         : Promise.resolve(null);
 
-      const buzzSubPromise = effectiveAniId
+      const buzzSubPromise = () => effectiveAniId
         ? resolveBuzzStream({
             anilistId: effectiveAniId,
             malId: malId || undefined,
@@ -689,7 +691,7 @@ export async function GET(request: NextRequest) {
           }).catch(() => null)
         : Promise.resolve(null);
 
-      const buzzDubPromise = effectiveAniId
+      const buzzDubPromise = () => effectiveAniId
         ? resolveBuzzStream({
             anilistId: effectiveAniId,
             malId: malId || undefined,
@@ -698,12 +700,82 @@ export async function GET(request: NextRequest) {
           }).catch(() => null)
         : Promise.resolve(null);
 
-      const [flowData, animexSourcesList, aniSkipData, buzzSubData, buzzDubData] = await Promise.all([
-        flowPromise,
-        animexSourcesPromise,
-        aniSkipPromise,
-        buzzSubPromise,
-        buzzDubPromise,
+      const flowData = await flowPromise;
+
+      // Kitty (HD-2) is the explicitly requested server. Return as soon as
+      // its stream resolves; do not wait for unrelated fallback providers.
+      if (isFlow2 && flowData?.hls) {
+        const flowEffectiveAudio = flowData.audio_fallback ? "sub" : (flowData.audio || audio);
+        const mainAidParam = flowData.access_id ? `&aid=${encodeURIComponent(flowData.access_id)}` : "";
+        const mainVParam = flowData.version ? `&v=${flowData.version}` : "";
+        const qParam = anilistId ? `&q=${anilistId}` : `&q=${encodeURIComponent(title)}`;
+        const epParam = `&ep=${episode}`;
+        const srvParam = `&server=${encodeURIComponent(flowData.server || "HD-2")}`;
+        const proxyM3u8 = `/api/proxy/m3u8?url=${encodeURIComponent(flowData.hls)}&pk=${encodeURIComponent(flowData.pk || "")}&audio=${flowEffectiveAudio}${mainAidParam}${mainVParam}${qParam}${epParam}${srvParam}`;
+        const kittyName = `Kitty (${flowEffectiveAudio === "dub" ? "English Dub" : "Sub"})`;
+        const kittySource = {
+          id: `kitty-${flowEffectiveAudio}`,
+          server: "Kitty",
+          name: "Kitty",
+          serverName: kittyName,
+          type: flowEffectiveAudio === "dub" ? "DUB" : "SUB",
+          audio: flowEffectiveAudio,
+          videoUrl: proxyM3u8,
+          m3u8: proxyM3u8,
+          quality: "1080p",
+          isHls: true,
+          subtitles: flowData.subtitles || [],
+          intro: flowData.intro || null,
+          outro: flowData.outro || null,
+          chapters: flowData.chapters || [],
+          refDuration: flowData.refDuration || 1440,
+        };
+        const quickSources = [kittySource];
+        sourcesCache.set(`${targetIdentifier}_ep${episode}`, {
+          data: quickSources,
+          expiresAt: Date.now() + 45 * 1000,
+        });
+        const quickM3u8Endpoint = anilistId
+          ? `/api/m3u8/ani/${anilistId}/${episode}/${flowEffectiveAudio}`
+          : malId
+          ? `/api/m3u8/mal/${malId}/${episode}/${flowEffectiveAudio}`
+          : `/api/m3u8?q=${encodeURIComponent(title)}&ep=${episode}&audio=${flowEffectiveAudio}`;
+        return NextResponse.json(
+          {
+            success: true,
+            title,
+            anilistId,
+            malId,
+            episode,
+            audio: flowEffectiveAudio,
+            hasDub: Boolean(flowData.has_dub && !flowData.audio_fallback),
+            audio_fallback: Boolean(flowData.audio_fallback),
+            server: "Kitty",
+            serverName: kittyName,
+            streamUrl: proxyM3u8,
+            url: proxyM3u8,
+            m3u8: proxyM3u8,
+            fullM3u8: `${baseUrl}${proxyM3u8}`,
+            m3u8Endpoint: quickM3u8Endpoint,
+            fullM3u8Endpoint: `${baseUrl}${quickM3u8Endpoint}`,
+            audioTracks: flowData.audioTracks || [],
+            subtitles: flowData.subtitles || [],
+            intro: flowData.intro || null,
+            outro: flowData.outro || null,
+            chapters: flowData.chapters || [],
+            refDuration: flowData.refDuration || 1440,
+            allServers: quickSources,
+            sources: quickSources,
+          },
+          { status: 200, headers: CORS_HEADERS }
+        );
+      }
+
+      const [animexSourcesList, aniSkipData, buzzSubData, buzzDubData] = await Promise.all([
+        animexSourcesPromise(),
+        aniSkipPromise(),
+        buzzSubPromise(),
+        buzzDubPromise(),
       ]);
 
       const aniSkipIntro = aniSkipData?.intro || null;
