@@ -190,7 +190,8 @@ export async function getServers(slug: string, episode: number): Promise<{
 export async function getEmbedInfo(
   anilistId: number,
   episode: number,
-  title?: string
+  title?: string,
+  skipProviderLookup = false
 ): Promise<AnimexEmbedInfo> {
   const cacheKey = `${anilistId}-${episode}`;
   const cached = embedInfoCache.get(cacheKey);
@@ -203,9 +204,11 @@ export async function getEmbedInfo(
 
   if (knownSlug) {
     let servers = { subProviders: [] as AnimexProvider[], dubProviders: [] as AnimexProvider[] };
-    try {
-      servers = await getServers(knownSlug, episode);
-    } catch {}
+    if (!skipProviderLookup) {
+      try {
+        servers = await getServers(knownSlug, episode);
+      } catch {}
+    }
 
     const subProviders = servers.subProviders.length > 0 ? servers.subProviders : [
       { id: "yuki", default: true, tip: "Soft sub" },
@@ -256,11 +259,13 @@ export async function getEmbedInfo(
           animeSlugCache.set(anilistId, extractedSlug);
           let subProviders: AnimexProvider[] = [];
           let dubProviders: AnimexProvider[] = [];
-          try {
-            const servers = await getServers(extractedSlug, episode);
-            subProviders = servers.subProviders;
-            dubProviders = servers.dubProviders;
-          } catch {}
+          if (!skipProviderLookup) {
+            try {
+              const servers = await getServers(extractedSlug, episode);
+              subProviders = servers.subProviders;
+              dubProviders = servers.dubProviders;
+            } catch {}
+          }
 
           if (subProviders.length === 0) {
             subProviders = [{ id: "yuki", default: true, tip: "Soft sub" }];
@@ -433,7 +438,7 @@ export async function resolveAnimexPlayStream({
     if (cachedSlug) {
       targetSlug = cachedSlug;
     } else {
-      const info = await getEmbedInfo(anilistId, episode, title);
+      const info = await getEmbedInfo(anilistId, episode, title, Boolean(provider));
       targetSlug = info.slug;
       subProviders = info.subProviders;
       dubProviders = info.dubProviders;
