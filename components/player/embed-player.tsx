@@ -476,6 +476,7 @@ export function EmbedPlayer({
   const [providerPreferenceReady, setProviderPreferenceReady] = useState<boolean>(Boolean(initialServer));
   const explicitServerRef = useRef<boolean>(Boolean(initialServer));
   const [sources, setSources] = useState<VideoSourceData[]>([]);
+  const [isSourcesLoading, setIsSourcesLoading] = useState<boolean>(true);
   const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
   const [autoSkipState, setAutoSkipState] = useState<boolean>(autoskipIntro);
   const [autoSkipOutroState, setAutoSkipOutroState] = useState<boolean>(autoskipOutro);
@@ -852,6 +853,8 @@ export function EmbedPlayer({
     let cancelled = false;
     async function loadStream() {
       setIsLoading(true);
+      setIsSourcesLoading(true);
+      setSources([]);
       setFatalError(null);
       try {
         let fetchUrl = "";
@@ -1002,6 +1005,7 @@ export function EmbedPlayer({
           }
         }
         setSources(allAvailableSources);
+        setIsSourcesLoading(false);
 
         const anySourceHasDub = allAvailableSources.some((s) => s.type === "DUB" && !(s as any).audio_fallback);
         const wantsDubInit = !isMovie && !isTv && (selectedType === "dub" || desiredAudioCode === "en");
@@ -1256,6 +1260,7 @@ export function EmbedPlayer({
           console.error("Stream loading failed:", err);
           setFatalError(err.message || "Failed to load stream");
           setIsLoading(false);
+          setIsSourcesLoading(false);
           postToParent("PLAYER_EVENT", {
             type: "error",
             code: "CONTENT_UNAVAILABLE",
@@ -4011,7 +4016,7 @@ export function EmbedPlayer({
                       <span className="text-[11px] font-semibold text-white">Sub</span>
                       <div className="flex items-center gap-1 text-[11px] text-zinc-400 group-hover:text-zinc-200">
                         <span>
-                          {nativeSubSources.length} {nativeSubSources.length === 1 ? "server" : "servers"}
+                          {isSourcesLoading ? "Loading…" : `${nativeSubSources.length} ${nativeSubSources.length === 1 ? "server" : "servers"}`}
                         </span>
                         <ChevronRight className="w-3 h-3 text-zinc-400" />
                       </div>
@@ -4021,10 +4026,10 @@ export function EmbedPlayer({
                     <button
                       type="button"
                       onClick={() => setSettingsSubMenu("server-dub")}
-                      disabled={nativeDubSources.length === 0}
+                      disabled={isSourcesLoading || nativeDubSources.length === 0}
                       className={cn(
                         "w-full flex items-center justify-between p-1.5 rounded-xl transition-colors group text-left",
-                        nativeDubSources.length === 0
+                        isSourcesLoading || nativeDubSources.length === 0
                           ? "opacity-40 cursor-not-allowed"
                           : "hover:bg-white/[0.08] active:bg-white/[0.12] cursor-pointer"
                       )}
@@ -4032,7 +4037,7 @@ export function EmbedPlayer({
                       <span className="text-[11px] font-semibold text-white">Dub</span>
                       <div className="flex items-center gap-1 text-[11px] text-zinc-400 group-hover:text-zinc-200">
                         <span>
-                          {nativeDubSources.length} {nativeDubSources.length === 1 ? "server" : "servers"}
+                          {isSourcesLoading ? "Loading…" : `${nativeDubSources.length} ${nativeDubSources.length === 1 ? "server" : "servers"}`}
                         </span>
                         <ChevronRight className="w-3 h-3 text-zinc-400" />
                       </div>
@@ -4099,7 +4104,7 @@ export function EmbedPlayer({
                 <div className="space-y-0.5 max-h-52 overflow-y-auto overflow-x-hidden pr-1.5 player-menu-scrollbar">
                   {nativeSubSources.length === 0 ? (
                     <div className="py-4 px-2 text-center text-zinc-400 text-[11px]">
-                      No Sub servers available
+                      {isSourcesLoading ? "Loading sources…" : "No Sub servers available"}
                     </div>
                   ) : (
                     nativeSubSources.map((src) => {
@@ -4159,7 +4164,7 @@ export function EmbedPlayer({
                 <div className="space-y-0.5 max-h-52 overflow-y-auto overflow-x-hidden pr-1.5 player-menu-scrollbar">
                   {nativeDubSources.length === 0 ? (
                     <div className="py-4 px-2 text-center text-zinc-400 text-[11px]">
-                      No Dub servers available for this episode
+                      {isSourcesLoading ? "Loading sources…" : "No Dub servers available for this episode"}
                     </div>
                   ) : (
                     nativeDubSources.map((src) => {
