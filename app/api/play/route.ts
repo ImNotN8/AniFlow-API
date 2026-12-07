@@ -295,6 +295,18 @@ export async function GET(request: NextRequest) {
       serverParam === "hd2";
     const isMultiLangOverride = targetAudioCode !== "en" && targetAudioCode !== "ja";
     const kittyTimingStartedAt = Date.now();
+    const animexTimingStartedAt = Date.now();
+    const logAnimexTiming = (stage: string, extra?: Record<string, unknown>) => {
+      if (providerParam || serverParam === "yuri" || serverParam === "yuki") {
+        console.info(`[ANIMEX_TIMING] ${stage}: ${Date.now() - animexTimingStartedAt}ms`, {
+          anilistId: rawAnilistId,
+          episode,
+          audio,
+          provider: providerParam,
+          ...extra,
+        });
+      }
+    };
     const logKittyTiming = (stage: string) => {
       if (isKittyRequest) {
         console.info(`[KITTY_TIMING] ${stage}: ${Date.now() - kittyTimingStartedAt}ms`, {
@@ -419,6 +431,8 @@ export async function GET(request: NextRequest) {
       const tryAnimexCandidate = async (provOverride?: string) => {
         if (!anilistId) return;
         try {
+          logAnimexTiming("source resolution started");
+          const resolveStartedAt = Date.now();
           const animex = await resolveAnimexPlayStream({
             anilistId,
             episode,
@@ -428,7 +442,17 @@ export async function GET(request: NextRequest) {
             title: title || undefined,
           });
           if (animex?.proxyM3u8) addCandidate(animex.proxyM3u8);
-        } catch {}
+          logAnimexTiming("source resolution completed", {
+            resolveMs: Date.now() - resolveStartedAt,
+            candidateFound: Boolean(animex?.proxyM3u8),
+            selectedProvider: animex?.provider,
+          });
+        } catch (err: any) {
+          logAnimexTiming("source resolution failed", {
+            resolveMs: Date.now() - resolveStartedAt,
+            error: err?.message || String(err),
+          });
+        }
       };
 
       const isFlow2Req =
@@ -475,7 +499,11 @@ export async function GET(request: NextRequest) {
       // Hikari manifest here: the health check can serially wait 4s + 4.5s before
       // the browser even receives the redirect. Let the playlist proxy fetch it.
       if (isAnimexMode && m3u8Candidates.length > 0) {
+        logAnimexTiming("redirecting", { candidateCount: m3u8Candidates.length });
         return NextResponse.redirect(m3u8Candidates[0], { status: 302, headers: CORS_HEADERS });
+      }
+      if (isAnimexMode) {
+        logAnimexTiming("no primary candidate; entering fallback", { candidateCount: m3u8Candidates.length });
       }
 
       for (const candidateUrl of m3u8Candidates) {
