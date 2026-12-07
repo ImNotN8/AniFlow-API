@@ -291,6 +291,16 @@ export async function GET(request: NextRequest) {
       serverParam.includes("hd-2") ||
       serverParam === "hd2";
     const isMultiLangOverride = targetAudioCode !== "en" && targetAudioCode !== "ja";
+    const kittyTimingStartedAt = Date.now();
+    const logKittyTiming = (stage: string) => {
+      if (isKittyRequest) {
+        console.info(`[KITTY_TIMING] ${stage}: ${Date.now() - kittyTimingStartedAt}ms`, {
+          anilistId: rawAnilistId,
+          episode,
+          audio,
+        });
+      }
+    };
     const slugParam = searchParams.get("slug");
     const format = searchParams.get("format");
     const wantsM3u8 =
@@ -323,6 +333,8 @@ export async function GET(request: NextRequest) {
         if (!title) title = mapping.title;
       }
     }
+
+    logKittyTiming("ID mapping complete");
 
     if (!anilistId && !malId && !title) {
       return NextResponse.json(
@@ -533,6 +545,7 @@ export async function GET(request: NextRequest) {
         } catch {}
       }
 
+      logKittyTiming("Katana source lookup complete");
       const allServersFormatted: any[] = [...katanaSourcesList];
 
       let katanaSubFallback: any = null;
@@ -711,6 +724,7 @@ export async function GET(request: NextRequest) {
         : Promise.resolve(null);
 
       const flowData = await flowPromise;
+      logKittyTiming("Kitty/Flow stream resolution complete");
 
       // Kitty (HD-2) is the explicitly requested server. Return as soon as
       // its stream resolves; do not wait for unrelated fallback providers.
@@ -1127,6 +1141,7 @@ export async function GET(request: NextRequest) {
     };
 
     const { result, resolvedServerName, allSources, response } = await resolveStreamTask();
+    logKittyTiming("Stream task complete");
     if (response) return response;
     let streamResult = result;
     let resolvedServer = resolvedServerName;
@@ -1185,6 +1200,7 @@ export async function GET(request: NextRequest) {
     const finalHasDub = Boolean(streamResult.hasDub || hasAnyAuthenticDub);
     const finalAudioFallback = Boolean(streamResult.audio_fallback || (audio === "dub" && !finalHasDub));
 
+    logKittyTiming("Response ready");
     return NextResponse.json(
       {
         success: true,
