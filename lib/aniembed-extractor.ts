@@ -375,7 +375,19 @@ export async function getSource(
   });
 
   if (!res.ok) {
-    throw new Error(`Animex API responded with ${res.status}: ${res.statusText}`);
+    const responseBody = (await res.text().catch(() => "")).slice(0, 500);
+    console.warn("[AnimexExtractor] Source API request failed", {
+      status: res.status,
+      statusText: res.statusText,
+      slug,
+      episode,
+      type,
+      providerId,
+      responseBody,
+    });
+    throw new Error(
+      `Animex API responded with ${res.status}: ${res.statusText} (provider=${providerId}, type=${type})`
+    );
   }
 
   return res.json() as Promise<AnimexSourceResult>;
