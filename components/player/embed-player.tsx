@@ -2685,8 +2685,18 @@ export function EmbedPlayer({
     if (!isAnimeContent) {
       return "Edge (1080p)";
     }
-    return selectedType === "dub" ? "Katana (English Dub)" : "Katana (Sub)";
-  }, [currentSource, formatServerRouteLabel, selectedType, isAnimeContent]);
+
+    // While a new episode's sources are loading, show the selected provider
+    // rather than briefly falling back to Katana.
+    const fallbackSource: VideoSourceData = {
+      id: server,
+      type: selectedType === "dub" ? "DUB" : "SUB",
+      language: selectedType === "dub" ? "English" : "Japanese",
+      videoUrl: "",
+      quality: "1080p",
+    };
+    return formatServerRouteLabel(fallbackSource);
+  }, [currentSource, formatServerRouteLabel, selectedType, isAnimeContent, server]);
 
   const handleSelectSource = useCallback((src: VideoSourceData, explicitAudioCode?: string) => {
     const curTime = videoRef.current && videoRef.current.currentTime > 0
