@@ -426,10 +426,18 @@ export async function resolveAnimexPlayStream({
       }
     }
   } else {
-    const info = await getEmbedInfo(anilistId, episode, title);
-    targetSlug = info.slug;
-    subProviders = info.subProviders;
-    dubProviders = info.dubProviders;
+    // An explicit provider (e.g. Yuri) does not need a fresh provider-list
+    // lookup for every episode. Reuse the anime slug already learned from
+    // the previous episode and go straight to the requested source API.
+    const cachedSlug = provider ? animeSlugCache.get(anilistId) : undefined;
+    if (cachedSlug) {
+      targetSlug = cachedSlug;
+    } else {
+      const info = await getEmbedInfo(anilistId, episode, title);
+      targetSlug = info.slug;
+      subProviders = info.subProviders;
+      dubProviders = info.dubProviders;
+    }
   }
 
   if (!targetSlug) {
