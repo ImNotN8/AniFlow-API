@@ -617,6 +617,7 @@ export async function GET(request: NextRequest) {
           result,
           resolvedServerName,
           allSources: allServersFormatted,
+          response: null,
         };
       }
 
@@ -740,34 +741,39 @@ export async function GET(request: NextRequest) {
           : malId
           ? `/api/m3u8/mal/${malId}/${episode}/${flowEffectiveAudio}`
           : `/api/m3u8?q=${encodeURIComponent(title)}&ep=${episode}&audio=${flowEffectiveAudio}`;
-        return NextResponse.json(
-          {
-            success: true,
-            title,
-            anilistId,
-            malId,
-            episode,
-            audio: flowEffectiveAudio,
-            hasDub: Boolean(flowData.has_dub && !flowData.audio_fallback),
-            audio_fallback: Boolean(flowData.audio_fallback),
-            server: "Kitty",
-            serverName: kittyName,
-            streamUrl: proxyM3u8,
-            url: proxyM3u8,
-            m3u8: proxyM3u8,
-            fullM3u8: `${baseUrl}${proxyM3u8}`,
-            m3u8Endpoint: quickM3u8Endpoint,
-            fullM3u8Endpoint: `${baseUrl}${quickM3u8Endpoint}`,
-            subtitles: flowData.subtitles || [],
-            intro: flowData.intro || null,
-            outro: flowData.outro || null,
-            chapters: flowData.chapters || [],
-            refDuration: flowData.refDuration || 1440,
-            allServers: quickSources,
-            sources: quickSources,
-          },
-          { status: 200, headers: CORS_HEADERS }
-        );
+        return {
+          result: null,
+          resolvedServerName: "Kitty",
+          allSources: quickSources,
+          response: NextResponse.json(
+            {
+              success: true,
+              title,
+              anilistId,
+              malId,
+              episode,
+              audio: flowEffectiveAudio,
+              hasDub: Boolean(flowData.has_dub && !flowData.audio_fallback),
+              audio_fallback: Boolean(flowData.audio_fallback),
+              server: "Kitty",
+              serverName: kittyName,
+              streamUrl: proxyM3u8,
+              url: proxyM3u8,
+              m3u8: proxyM3u8,
+              fullM3u8: `${baseUrl}${proxyM3u8}`,
+              m3u8Endpoint: quickM3u8Endpoint,
+              fullM3u8Endpoint: `${baseUrl}${quickM3u8Endpoint}`,
+              subtitles: flowData.subtitles || [],
+              intro: flowData.intro || null,
+              outro: flowData.outro || null,
+              chapters: flowData.chapters || [],
+              refDuration: flowData.refDuration || 1440,
+              allServers: quickSources,
+              sources: quickSources,
+            },
+            { status: 200, headers: CORS_HEADERS }
+          ),
+        };
       }
 
       const [animexSourcesList, aniSkipData, buzzSubData, buzzDubData] = await Promise.all([
@@ -1107,10 +1113,12 @@ export async function GET(request: NextRequest) {
         result,
         resolvedServerName,
         allSources: allServersFormatted,
+        response: null,
       };
     };
 
-    const { result, resolvedServerName, allSources } = await resolveStreamTask();
+    const { result, resolvedServerName, allSources, response } = await resolveStreamTask();
+    if (response) return response;
     let streamResult = result;
     let resolvedServer = resolvedServerName;
 
