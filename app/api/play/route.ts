@@ -468,6 +468,13 @@ export async function GET(request: NextRequest) {
         await tryFlowCandidate();
       }
 
+      // Animex has just resolved a fresh provider URL. Do not preflight-fetch its
+      // Hikari manifest here: the health check can serially wait 4s + 4.5s before
+      // the browser even receives the redirect. Let the playlist proxy fetch it.
+      if (isAnimexMode && m3u8Candidates.length > 0) {
+        return NextResponse.redirect(m3u8Candidates[0], { status: 302, headers: CORS_HEADERS });
+      }
+
       for (const candidateUrl of m3u8Candidates) {
         if (await isAnimeM3u8CandidateHealthy(candidateUrl, baseUrl)) {
           return NextResponse.redirect(candidateUrl, { status: 302, headers: CORS_HEADERS });
