@@ -430,9 +430,9 @@ export async function GET(request: NextRequest) {
 
       const tryAnimexCandidate = async (provOverride?: string) => {
         if (!anilistId) return;
+        const resolveStartedAt = Date.now();
         try {
           logAnimexTiming("source resolution started");
-          const resolveStartedAt = Date.now();
           const animex = await resolveAnimexPlayStream({
             anilistId,
             episode,
