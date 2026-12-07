@@ -44,15 +44,6 @@ export function EmbedPageClient({
 
   // Query parameter overrides
   const isJa = normEffectiveAudio.code === "ja";
-  let server =
-    searchParams.get("server") ||
-    (effectiveMediaType === "anime"
-      ? isJa
-        ? "katana-sub"
-        : "katana-dub"
-      : effectiveMediaType === "movie"
-      ? "singularity"
-      : "evion");
   const startAtRaw = searchParams.get("startAt") || searchParams.get("progress") || "0";
   const startAt = parseFloat(startAtRaw) || 0;
   const parentHost = searchParams.get("parentHost") || null;
@@ -107,7 +98,7 @@ export function EmbedPageClient({
         seasonNumber={effectiveSeason}
         episodeNumber={effectiveEpisode}
         initialAudio={effectiveAudio}
-        initialServer={searchParams.get("server") || (effectiveMediaType === "anime" ? server : undefined)}
+        initialServer={searchParams.get("server") || undefined}
         startAt={startAt}
         autoskipIntro={autoskipIntro}
         autoskipOutro={autoskipOutro}
