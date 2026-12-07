@@ -270,6 +270,9 @@ export async function GET(request: NextRequest) {
       const isDub = dubParam === "true" || dubParam === "1";
       audio = isDub ? "dub" : "sub";
       targetAudioCode = isDub ? "en" : "ja";
+    } else if (mediaType === "sub" || mediaType === "dub") {
+      audio = mediaType;
+      targetAudioCode = mediaType === "sub" ? "ja" : "en";
     } else if (explicitServer) {
       const sLow = explicitServer.toLowerCase();
       if (sLow.includes("-sub") || sLow === "zuri" || sLow === "zuna") {
@@ -324,9 +327,9 @@ export async function GET(request: NextRequest) {
         anilistId = mapping.anilistId;
         if (!title) title = mapping.title;
       }
-    } else if (anilistId && !malId && !isKittyRequest) {
-      // Kitty can resolve directly from AniList ID. Avoid a serial AniList/ARM
-      // metadata lookup on the critical playback path; it can add up to 9s.
+    } else if (anilistId && !malId && !isKittyRequest && !providerParam) {
+      // Kitty and explicit Animex provider requests can resolve directly from
+      // AniList ID. Avoid a serial AniList/ARM metadata lookup on playback.
       const mapping = await resolveFromAniListId(anilistId);
       if (mapping) {
         malId = mapping.malId;
