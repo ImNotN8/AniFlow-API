@@ -283,6 +283,13 @@ export async function GET(request: NextRequest) {
 
     const serverParam = (explicitServer || (audio === "dub" ? "katana-dub" : "katana-sub")).toLowerCase();
     const hasExplicitServer = Boolean(explicitServer || providerParam);
+    const isKittyRequest =
+      serverParam.includes("kitty") ||
+      serverParam.includes("flow2") ||
+      serverParam.includes("flow-2") ||
+      serverParam.includes("flow 2") ||
+      serverParam.includes("hd-2") ||
+      serverParam === "hd2";
     const isMultiLangOverride = targetAudioCode !== "en" && targetAudioCode !== "ja";
     const slugParam = searchParams.get("slug");
     const format = searchParams.get("format");
@@ -307,7 +314,9 @@ export async function GET(request: NextRequest) {
         anilistId = mapping.anilistId;
         if (!title) title = mapping.title;
       }
-    } else if (anilistId && !malId) {
+    } else if (anilistId && !malId && !isKittyRequest) {
+      // Kitty can resolve directly from AniList ID. Avoid a serial AniList/ARM
+      // metadata lookup on the critical playback path; it can add up to 9s.
       const mapping = await resolveFromAniListId(anilistId);
       if (mapping) {
         malId = mapping.malId;
