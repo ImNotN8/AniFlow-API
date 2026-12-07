@@ -758,7 +758,6 @@ export async function GET(request: NextRequest) {
             fullM3u8: `${baseUrl}${proxyM3u8}`,
             m3u8Endpoint: quickM3u8Endpoint,
             fullM3u8Endpoint: `${baseUrl}${quickM3u8Endpoint}`,
-            audioTracks: flowData.audioTracks || [],
             subtitles: flowData.subtitles || [],
             intro: flowData.intro || null,
             outro: flowData.outro || null,
